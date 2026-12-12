@@ -1,5 +1,7 @@
 # backend/prompts.py
 
+SUBJECTS = ("mathematics", "science", "geography", "english", "history", "other")
+
 SUBJECT_DETECTION_PROMPT = """
 Analyze: "{question}"
 

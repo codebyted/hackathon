@@ -11,13 +11,19 @@
     .tabs { display: flex; gap: 8px; margin-top: 10px; }
     .tab { padding: 6px 12px; border: 1px solid #ccc; border-radius: 20px; cursor: pointer; }
     .active { background: #111; color: white; }
-    .card { border: 1px solid #eee; padding: 12px; margin-top: 10px; border-radius: 6px; }
+    .card { border: 1px solid #eee; padding: 12px; margin-top: 10px; border-radius: 6px; white-space: pre-line; }
+    .error { color: #b00020; }
   </style>
 </head>
 <body>
   <h2>Explain My Question 🇰🇪</h2>
 
-  <textarea id="question" placeholder="Type question..."></textarea>
+  <textarea id="question" placeholder="Type question..." maxlength="4000"></textarea>
+  <div>
+    <label>Or upload a photo of the question:
+      <input type="file" id="photo" accept="image/*" />
+    </label>
+  </div>
   <button id="explainBtn">Explain</button>
 
   <div class="tabs">
@@ -40,6 +46,7 @@
     const mistakesEl = document.getElementById("mistakes");
     const ttsBtn = document.getElementById("ttsBtn");
     const tabs = document.querySelectorAll(".tab");
+    const photoEl = document.getElementById("photo");
 
     let activeLang = "english";
     let lastResult = null;
@@ -54,21 +61,50 @@
       });
     });
 
+    function readAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function showError(message) {
+      lastResult = null;
+      outputEl.innerHTML = "";
+      const p = document.createElement("span");
+      p.className = "error";
+      p.textContent = message;
+      outputEl.appendChild(p);
+      keypointsEl.textContent = "";
+      mistakesEl.textContent = "";
+    }
+
     async function callExplain() {
       const text = questionEl.value.trim();
-      if (!text) return alert("Enter a question first.");
+      const photo = photoEl.files[0];
+      if (!text && !photo) return alert("Type a question or choose a photo first.");
+
+      const body = text ? { text } : { image_base64: await readAsBase64(photo) };
 
       outputEl.textContent = "Thinking...";
+      explainBtn.disabled = true;
       try {
-        const res = await fetch("http://localhost:8000/api/explain", {
+        // Same origin as the page: the backend serves index.html at "/"
+        const res = await fetch("/api/explain", {
           method: "POST",
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({ text })
+          body: JSON.stringify(body)
         });
-        lastResult = await res.json();
+        const data = await res.json();
+        if (!res.ok) return showError(typeof data.detail === "string" ? data.detail : "Server error.");
+        lastResult = data;
         render();
       } catch {
-        outputEl.textContent = "Server error.";
+        showError("Could not reach the server. Is it running?");
+      } finally {
+        explainBtn.disabled = false;
       }
     }
 
