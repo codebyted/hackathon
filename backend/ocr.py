@@ -1,6 +1,5 @@
-#ocr.py
+# backend/ocr.py
 import base64
-import tempfile
 import pytesseract
 from PIL import Image
 import io

@@ -1,6 +1,6 @@
 # backend/cache.py
 import hashlib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 CACHE_TTL = timedelta(hours=6)
 _cache: dict[str, tuple[datetime, dict]] = {}
@@ -13,11 +13,11 @@ def get_from_cache(text: str) -> dict | None:
     if key not in _cache:
         return None
     ts, value = _cache[key]
-    if datetime.utcnow() - ts > CACHE_TTL:
+    if datetime.now(timezone.utc) - ts > CACHE_TTL:
         _cache.pop(key, None)
         return None
     return value
 
 def store_in_cache(text: str, data: dict):
     key = make_key(text)
-    _cache[key] = (datetime.utcnow(), data)
+    _cache[key] = (datetime.now(timezone.utc), data)
