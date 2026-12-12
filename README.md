@@ -49,10 +49,15 @@ Content-Type: application/json
 {"text": "What is 3/4 + 1/8?"}
 ```
 
-Send `image_base64` instead of `text` for a photo, and `subject` to skip detection.
+Send `image_base64` instead of `text` for a photo, and `subject` (one of mathematics,
+science, geography, english, history or other) to skip detection. `text` may be up to
+4,000 characters and a photo up to about 5 MB.
 The response has `english`, `kiswahili`, `sheng`, `key_points`, `common_mistakes` and
-`subject_detected`. Errors return `{"detail": "..."}`: 400 for bad input, 502 when the
-LLM fails, and 500 when `OPENAI_API_KEY` is missing.
+`subject_detected`. Errors return `{"detail": "..."}`: 400 for bad input, 413 for input
+over the limits, 502 when the LLM fails, and 500 when `OPENAI_API_KEY` is missing.
+
+The endpoint has no login or rate limit, and every request uses the server's OpenAI key.
+Put it behind authentication or a rate-limiting proxy before sharing a public URL.
 
 ## Tests
 

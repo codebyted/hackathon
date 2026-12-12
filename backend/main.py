@@ -20,6 +20,10 @@ MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 INDEX_HTML = Path(__file__).resolve().parent.parent / "index.html"
 
+# The API is open and every request costs OpenAI tokens, so cap the input
+MAX_TEXT_CHARS = 4000
+MAX_IMAGE_BASE64_CHARS = 7_000_000  # about 5 MB of image data
+
 
 class ExplainRequest(BaseModel):
     text: Optional[str] = None
@@ -92,13 +96,26 @@ async def index():
 @app.post("/api/explain", response_model=ExplainResponse)
 async def explain(req: ExplainRequest):
 
+    # 0. Reject oversized input and unknown subjects before any paid call
+    if req.text and len(req.text) > MAX_TEXT_CHARS:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Question is too long (maximum {MAX_TEXT_CHARS} characters).",
+        )
+    if req.image_base64 and len(req.image_base64) > MAX_IMAGE_BASE64_CHARS:
+        raise HTTPException(status_code=413, detail="Photo is too large (maximum about 5 MB).")
+    if req.subject is not None and req.subject not in SUBJECTS:
+        raise HTTPException(
+            status_code=400, detail=f"Unknown subject. Use one of: {', '.join(SUBJECTS)}."
+        )
+
     # 1. OCR fallback
     text = (req.text or "").strip()
     if req.image_base64 and not text:
         ocr = extract_text_from_base64(req.image_base64)
         if not ocr["success"]:
             raise HTTPException(status_code=400, detail="OCR failed.")
-        text = ocr["text"]
+        text = ocr["text"][:MAX_TEXT_CHARS]
 
     if not text:
         raise HTTPException(status_code=400, detail="No text provided.")
@@ -133,6 +150,8 @@ async def explain(req: ExplainRequest):
     key_points = parsed.get("key_points", [])
     if isinstance(key_points, str):
         key_points = [key_points]
+    elif not isinstance(key_points, list):
+        key_points = []
 
     result = {
         "english": str(parsed.get("english", "")),

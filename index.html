@@ -18,7 +18,7 @@
 <body>
   <h2>Explain My Question 🇰🇪</h2>
 
-  <textarea id="question" placeholder="Type question..."></textarea>
+  <textarea id="question" placeholder="Type question..." maxlength="4000"></textarea>
   <div>
     <label>Or upload a photo of the question:
       <input type="file" id="photo" accept="image/*" />
@@ -98,7 +98,7 @@
           body: JSON.stringify(body)
         });
         const data = await res.json();
-        if (!res.ok) return showError(data.detail || "Server error.");
+        if (!res.ok) return showError(typeof data.detail === "string" ? data.detail : "Server error.");
         lastResult = data;
         render();
       } catch {

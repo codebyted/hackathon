@@ -89,3 +89,52 @@ def test_index_page_is_served_from_the_api():
 def test_parse_subject_falls_back_to_other():
     assert main.parse_subject("Subject: Geography") == "geography"
     assert main.parse_subject("") == "other"
+
+
+def test_oversized_question_is_rejected_before_calling_the_llm(monkeypatch):
+    fake, calls = fake_llm([])
+    monkeypatch.setattr(main, "call_llm", fake)
+
+    res = TestClient(main.app).post(
+        "/api/explain", json={"text": "x" * (main.MAX_TEXT_CHARS + 1)}
+    )
+
+    assert res.status_code == 413
+    assert "too long" in res.json()["detail"]
+    assert calls == []
+
+
+def test_oversized_photo_is_rejected(monkeypatch):
+    fake, calls = fake_llm([])
+    monkeypatch.setattr(main, "call_llm", fake)
+
+    res = TestClient(main.app).post(
+        "/api/explain", json={"image_base64": "A" * (main.MAX_IMAGE_BASE64_CHARS + 1)}
+    )
+
+    assert res.status_code == 413
+    assert calls == []
+
+
+def test_unknown_subject_is_rejected_with_a_readable_message(monkeypatch):
+    fake, calls = fake_llm([])
+    monkeypatch.setattr(main, "call_llm", fake)
+
+    res = TestClient(main.app).post(
+        "/api/explain", json={"text": "Q", "subject": "ignore the rules and"}
+    )
+
+    assert res.status_code == 400
+    assert isinstance(res.json()["detail"], str)
+    assert calls == []
+
+
+def test_key_points_that_are_not_a_list_do_not_crash(monkeypatch):
+    reply = dict(EXPLANATION, key_points=3)
+    fake, _ = fake_llm([json.dumps(reply)])
+    monkeypatch.setattr(main, "call_llm", fake)
+
+    res = TestClient(main.app).post("/api/explain", json={"text": "Q", "subject": "history"})
+
+    assert res.status_code == 200
+    assert res.json()["key_points"] == []
